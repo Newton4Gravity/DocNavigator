@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link, useLocation } from 'wouter';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { useEpub } from '@/hooks/useEpub';
@@ -10,7 +11,7 @@ import Preview from '@/components/Preview';
 import Metadata from '@/components/Metadata';
 import ErrorDialog from '@/components/ErrorDialog';
 import SaveConfirmation from '@/components/SaveConfirmation';
-import { Menu, Eye, Edit, Info } from 'lucide-react';
+import { Menu, Eye, Edit, Info, FilePlus } from 'lucide-react';
 
 export default function Home() {
   const isMobile = useIsMobile();
@@ -224,6 +225,12 @@ export default function Home() {
                       <span className="text-sm">Metadata</span>
                     </Button>
                   </div>
+                  <Link href="/convert">
+                    <Button variant="outline" className="flex items-center gap-1">
+                      <FilePlus className="h-4 w-4" />
+                      <span className="text-sm">Convert Documents</span>
+                    </Button>
+                  </Link>
                 </div>
               </div>
             </div>
@@ -233,10 +240,21 @@ export default function Home() {
         {/* Content Area */}
         <div className="flex-1 overflow-auto p-4">
           {!epub ? (
-            <UploadArea
-              onUpload={handleFileUpload}
-              isUploading={isUploading}
-            />
+            <div className="space-y-6">
+              <UploadArea
+                onUpload={handleFileUpload}
+                isUploading={isUploading}
+              />
+              <div className="text-center">
+                <p className="mb-4">Or convert a document to ePub format:</p>
+                <Link href="/convert">
+                  <Button className="flex items-center gap-1">
+                    <FilePlus className="h-4 w-4" />
+                    <span>Convert Documents to ePub</span>
+                  </Button>
+                </Link>
+              </div>
+            </div>
           ) : (
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
               <TabsList className="mb-4 w-full md:hidden">

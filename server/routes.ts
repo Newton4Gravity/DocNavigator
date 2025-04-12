@@ -1,11 +1,23 @@
-import type { Express, Request, Response } from "express";
+import type { Express, Request as ExpressRequest, Response, NextFunction } from "express";
+// Extend the Express Request type to include the file property added by multer
+interface Request extends ExpressRequest {
+  file?: Express.Multer.File;
+}
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import multer from "multer";
 import fs from "fs";
+import path from "path";
 import { insertEpubSchema, updateEpubContentSchema, updateEpubMetadataSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
+import { 
+  convertPdfToEpub, 
+  convertDocxToEpub, 
+  convertTxtToEpub, 
+  convertHtmlToEpub,
+  createEpubFile
+} from "./converters";
 
 const storage_config = multer.memoryStorage();
 const upload = multer({ 
@@ -200,6 +212,85 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error downloading epub:", error);
       res.status(500).json({ message: "Failed to download epub" });
+    }
+  });
+
+  // Convert a document to EPUB
+  app.post("/api/convert", upload.single("file"), async (req: Request, res: Response) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      const fileFormat = req.body.format?.toLowerCase();
+      const fileBuffer = req.file.buffer;
+      const fileName = req.file.originalname;
+
+      // Validate file format
+      if (!fileFormat || !['pdf', 'docx', 'txt', 'html'].includes(fileFormat)) {
+        return res.status(400).json({ message: "Unsupported file format" });
+      }
+
+      // Validate file extension matches format
+      const fileExtension = path.extname(fileName).toLowerCase().substring(1);
+      if (fileExtension !== fileFormat) {
+        return res.status(400).json({ 
+          message: `File extension (.${fileExtension}) does not match the selected format (${fileFormat})` 
+        });
+      }
+
+      // Convert file based on format
+      let conversionResult;
+      switch (fileFormat) {
+        case 'pdf':
+          conversionResult = await convertPdfToEpub(fileBuffer, fileName);
+          break;
+        case 'docx':
+          conversionResult = await convertDocxToEpub(fileBuffer, fileName);
+          break;
+        case 'txt':
+          conversionResult = await convertTxtToEpub(fileBuffer, fileName);
+          break;
+        case 'html':
+          conversionResult = await convertHtmlToEpub(fileBuffer, fileName);
+          break;
+        default:
+          return res.status(400).json({ message: "Unsupported file format" });
+      }
+
+      // Create EPUB file
+      const epubBuffer = await createEpubFile(
+        conversionResult.content,
+        conversionResult.metadata
+      );
+
+      // Convert to base64 for storage
+      const epubBase64 = epubBuffer.toString('base64');
+
+      // Create new EPUB in storage
+      const epubToInsert = {
+        title: conversionResult.metadata.title,
+        author: conversionResult.metadata.author,
+        filename: conversionResult.metadata.filename,
+        toc: conversionResult.metadata.toc,
+        content: conversionResult.content,
+        file: epubBase64,
+        createdAt: new Date().toISOString()
+      };
+
+      // Store the epub
+      const epub = await storage.createEpub(epubToInsert);
+
+      // Return success response with the ID of the created EPUB
+      res.status(201).json({
+        message: "Conversion successful",
+        id: epub.id,
+        title: epub.title,
+        fileUrl: `/api/epubs/${epub.id}/download`
+      });
+    } catch (error) {
+      console.error("Error converting document:", error);
+      res.status(500).json({ message: "Failed to convert document" });
     }
   });
 
