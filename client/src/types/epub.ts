@@ -9,6 +9,7 @@ export interface EpubMetadata {
   isbn?: string;
   description?: string;
   coverImage?: string;
+  toc?: EpubChapter[];
 }
 
 export interface EpubChapter {
