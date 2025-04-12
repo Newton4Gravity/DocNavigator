@@ -129,9 +129,53 @@ export default function Convert() {
     }
   };
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     if (convertedFile) {
-      window.open(convertedFile, '_blank');
+      try {
+        // Fetch the file as a blob
+        const response = await fetch(convertedFile);
+        if (!response.ok) {
+          throw new Error('Download failed');
+        }
+        
+        // Get the filename from Content-Disposition header if available
+        let filename = 'converted.epub';
+        const contentDisposition = response.headers.get('Content-Disposition');
+        if (contentDisposition) {
+          const filenameMatch = contentDisposition.match(/filename="(.+)"/);
+          if (filenameMatch && filenameMatch[1]) {
+            filename = filenameMatch[1];
+          }
+        }
+        
+        // Convert to blob and create download link
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        
+        // Create temporary link and trigger download
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        
+        // Clean up
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        
+        toast({
+          title: "Download started",
+          description: "Your EPUB file is being downloaded",
+        });
+      } catch (err) {
+        console.error('Download error:', err);
+        toast({
+          variant: "destructive",
+          title: "Download failed",
+          description: "There was a problem downloading your file. Please try again.",
+        });
+      }
     }
   };
 

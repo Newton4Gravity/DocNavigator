@@ -1,7 +1,18 @@
 import type { Express, Request as ExpressRequest, Response, NextFunction } from "express";
+
 // Extend the Express Request type to include the file property added by multer
 interface Request extends ExpressRequest {
-  file?: Express.Multer.File;
+  file?: {
+    fieldname: string;
+    originalname: string;
+    encoding: string;
+    mimetype: string;
+    size: number;
+    destination?: string;
+    filename?: string;
+    path?: string;
+    buffer: Buffer;
+  };
 }
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
